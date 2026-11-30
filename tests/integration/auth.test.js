@@ -144,6 +144,43 @@ describe('POST /auth/logout', () => {
         assert.equal(res.status, 401)
     })
 
+    test('access token does not work after logout => 401', async () => {
+        const loginRes = await login()
+        const token = loginRes.body.accessToken
+        assert.equal((await request(app).get('/todos').set('Authorization', `Bearer ${token}`)).status, 200)
+
+        await request(app).post('/auth/logout').set('Cookie', refreshCookie(loginRes))
+
+        const res = await request(app).get('/todos').set('Authorization', `Bearer ${token}`)
+        assert.equal(res.status, 401)
+        assert.equal(res.body.error, 'Access token has been revoked (logged out)')
+    })
+
+    test('logout with only the Authorization header ends the session => 401 for both tokens', async () => {
+        const loginRes = await login()
+        const token = loginRes.body.accessToken
+        const out = await request(app).post('/auth/logout').set('Authorization', `Bearer ${token}`)
+        assert.equal(out.status, 204)
+        assert.equal((await request(app).get('/todos').set('Authorization', `Bearer ${token}`)).status, 401)
+        assert.equal((await request(app).post('/auth/refresh').set('Cookie', refreshCookie(loginRes))).status, 401)
+    })
+
+    test('access token from refresh also stops working after logout => 401', async () => {
+        const loginRes = await login()
+        const refreshRes = await request(app).post('/auth/refresh').set('Cookie', refreshCookie(loginRes))
+        const newToken = refreshRes.body.accessToken
+        await request(app).post('/auth/logout').set('Cookie', refreshCookie(refreshRes))
+        assert.equal((await request(app).get('/todos').set('Authorization', `Bearer ${newToken}`)).status, 401)
+    })
+
+    test('logout ends only its own session', async () => {
+        const first = await login()
+        const second = await login()
+        await request(app).post('/auth/logout').set('Cookie', refreshCookie(first))
+        assert.equal((await request(app).get('/todos').set('Authorization', `Bearer ${first.body.accessToken}`)).status, 401)
+        assert.equal((await request(app).get('/todos').set('Authorization', `Bearer ${second.body.accessToken}`)).status, 200)
+    })
+
     test('logout without a cookie => 204', async () => {
         const res = await request(app).post('/auth/logout')
         assert.equal(res.status, 204)

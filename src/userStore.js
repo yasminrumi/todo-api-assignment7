@@ -14,6 +14,11 @@ const users = [
 // Logout and refresh remove a token from here, so it cannot be used again.
 let refreshTokens = new Set()
 
+// active login sessions (session id => user id).
+// Every login creates a session. Its id is inside the access token and the refresh token.
+// Logout removes the session, so BOTH tokens stop working immediately.
+let sessions = new Map()
+
 // returns the user if the username and password are correct, otherwise null
 export async function checkCredentials(username, password) {
     const user = users.find(anUser => anUser.username === username)
@@ -40,7 +45,20 @@ export function removeRefreshToken(token) {
     return refreshTokens.delete(token)
 }
 
-// remove all refresh tokens (used by the tests)
+export function createSession(sid, userId) {
+    sessions.set(sid, userId)
+}
+
+export function isSessionActive(sid) {
+    return sessions.has(sid)
+}
+
+export function removeSession(sid) {
+    sessions.delete(sid)
+}
+
+// remove all refresh tokens and sessions (used by the tests)
 export function reset() {
     refreshTokens = new Set()
+    sessions = new Map()
 }

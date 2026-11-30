@@ -226,8 +226,13 @@ Authorization: Bearer {{token}}
 
 ### ===== LOGOUT =====
 
-### 27. Logout => 204, the refresh token is invalidated and the cookie removed
+### 27. Logout => 204, the session ends: refresh token and access token stop working
 POST {{baseUrl}}/auth/logout
+Authorization: Bearer {{token}}
 
 ### 28. Refresh after logout => 401
 POST {{baseUrl}}/auth/refresh
+
+### 29. Todos with the old access token after logout => 401
+GET {{baseUrl}}/todos
+Authorization: Bearer {{token}}

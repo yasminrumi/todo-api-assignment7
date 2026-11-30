@@ -7,7 +7,7 @@ const todo = { content: { 'application/json': { schema: { $ref: '#/components/sc
 const states = ['todo', 'doing', 'done']
 
 // responses that every protected endpoint can return
-const unauthorized = { description: 'Access token is missing, invalid or expired', ...error }
+const unauthorized = { description: 'Access token is missing, invalid, expired or revoked (logged out)', ...error }
 const tooMany = { description: 'Too many requests (rate limit)', ...error }
 // the refresh token cookie that login and refresh send back
 const setCookie = {
@@ -30,7 +30,7 @@ export default {
             '`accessToken` from the response, click **Authorize** and paste it. ' +
             'The access token is valid for 15 minutes. The refresh token (valid 7 days) is kept in an ' +
             'HTTP-only cookie; `POST /auth/refresh` gives a new access token and `POST /auth/logout` ' +
-            'invalidates the refresh token.\n\n' +
+            'ends the session, so both the refresh token and the access token stop working.\n\n' +
             '**Rate limiting:** at most 100 requests per 15 minutes per IP address, and at most ' +
             '5 failed logins per 15 minutes. Over the limit the API returns 429. ' +
             'The `RateLimit` and `RateLimit-Policy` response headers show the limit and how many requests are left.'
@@ -90,9 +90,10 @@ export default {
             post: {
                 tags: ['Auth'],
                 summary: 'Log out (public)',
-                description: 'Invalidates the refresh token and removes the cookie. ' +
-                    'After this the refresh token cannot be used to get new access tokens.',
-                security: [{ refreshCookie: [] }],
+                description: 'Ends the login session: the refresh token is invalidated, the cookie is removed ' +
+                    'and the access token of the session stops working immediately (401 on /todos). ' +
+                    'The session is found from the refresh token cookie or from the Authorization header.',
+                security: [{ refreshCookie: [] }, { bearerAuth: [] }, {}],
                 responses: {
                     204: { description: 'Logged out' },
                     429: tooMany

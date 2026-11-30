@@ -12,7 +12,7 @@ Each todo has a state: `todo`, `doing` or `done`. Data is kept in an array (no d
 
     npm install
     npm run dev     # http://localhost:3000
-    npm test        # 85 tests
+    npm test        # 89 tests
 
 API documentation (Swagger): `http://localhost:3000/doc`
 
@@ -32,10 +32,12 @@ Demo users: `alice` / `password123` and `bob` / `secret456` (stored as bcrypt ha
 |---|---|---|---|---|
 | POST | /auth/login | Body `{ "username", "password" }`. Returns the access token and sets the refresh token cookie | 200 | 400, 401, 429 |
 | POST | /auth/refresh | Uses the cookie. Returns a new access token and a new refresh token (the old one stops working) | 200 | 401 |
-| POST | /auth/logout | Removes the refresh token from the server and clears the cookie | 204 | |
+| POST | /auth/logout | Ends the session: the refresh token and the access token stop working, the cookie is cleared | 204 | |
 
 Without a token, or with an invalid or expired token, `/todos` returns **401**.
-The server keeps a list of valid refresh tokens, so after logout the refresh token cannot be used again.
+Every login creates a **session**. Its id (`sid`) is inside both tokens, and the server keeps a list of
+active sessions. Logout removes the session (found from the cookie or the `Authorization` header), so after
+logout **both** the refresh token and the access token return 401 immediately, not only after 15 minutes.
 The secrets come from `ACCESS_TOKEN_SECRET` and `REFRESH_TOKEN_SECRET` (see `.env.example`).
 
 ## Rate limiting
@@ -120,9 +122,9 @@ Errors are returned as JSON: `{ "error": "message" }`.
 
 ## Tests
 
-`npm test` runs 85 tests with `node:test` and supertest.
+`npm test` runs 89 tests with `node:test` and supertest.
 Assignment 7 added `tests/integration/auth.test.js`: login, token lifetimes, HTTP-only cookie,
-expired tokens, refresh, logout, 401 for every `/todos` endpoint without a token, and 429 for both rate limits.
+expired tokens, refresh, logout (also the access token stops working), 401 for every `/todos` endpoint without a token, and 429 for both rate limits.
 
 Manual tests: open `requests.http` in VS Code and run request 0 (login) first, then the others in order.
 
@@ -136,6 +138,12 @@ HTTP-only cookie, so JavaScript in the browser cannot read it. With `/auth/refre
 the user gets a new access token, and `/auth/logout` removes the refresh token from
 the server. I learned that a JWT cannot be deleted, so the server must remember the
 valid refresh tokens to make logout work.
+
+**Fix after feedback:** the teacher noticed that after logout the old access token still worked
+for `/todos`. The reason was that a JWT access token is valid until it expires, and logout only
+removed the refresh token. I added login sessions: the session id is inside both tokens, the
+`authenticate` middleware checks that the session is still active, and logout removes the session.
+Now the access token stops working immediately after logout, and I added tests for it.
 
 The hardest part was rate limiting. In Swagger I got 429 Too Many Requests even though
 I had sent only a few requests. First I moved `/doc` before the rate limiter, so the
